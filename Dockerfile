@@ -75,4 +75,4 @@ RUN apk add --no-cache bash ca-certificates su-exec tzdata \
     && ./sun-panel -config-reset
 
 # 启动时再次检查目录和权限
-CMD ["sh", "-c", "mkdir -p /app/runtime/runlog /app/runtime/temp /app/conf /app/database /app/uploads /app/custom /app/web/custom && chmod -R 777 /app/runtime /app/conf /app/database /app/uploads /app/custom /app/web/custom && exec ./sun-panel"]
+CMD ["./sun-panel"]
