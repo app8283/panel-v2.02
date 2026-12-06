@@ -48,7 +48,7 @@ WORKDIR /app
 COPY --from=web_image /build/dist /app/web
 COPY --from=server_image /build/sun-panel /app/sun-panel
 
-EXPOSE 3002
+EXPOSE 8000
 
 RUN apk add --no-cache bash ca-certificates su-exec tzdata \
     && mkdir -p /app/runtime/runlog /app/runtime/temp /app/uploads \
