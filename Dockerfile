@@ -1,36 +1,34 @@
-# build frontend
-FROM node AS web_image
 
-# 华为源
-# RUN npm config set registry https://repo.huaweicloud.com/repository/npm/
+# ==========================================
+# 1. Build Frontend
+# ==========================================
+FROM node:20 AS web_image
 
-RUN npm install pnpm -g
+# 固定 pnpm 版本，避免 pnpm 10 的构建脚本限制
+RUN npm install -g pnpm@9.15.9
 
 WORKDIR /build
 
-COPY ./package.json /build
+COPY package.json pnpm-lock.yaml ./
 
-COPY ./pnpm-lock.yaml /build
+RUN pnpm install --frozen-lockfile
 
-RUN pnpm install
-
-COPY . /build
+COPY . .
 
 RUN pnpm run build
 
-# build backend
-# 最新alpine3.19导致sqlite3编译失败(https://github.com/mattn/go-sqlite3/issues/1164，
-# 临时解决方案:https://github.com/mattn/go-sqlite3/pull/1177)
-# sun-panel暂时解决方案使用golang:1.21-alpine3.18（因旧版本使用没问题，短期内较稳定） 
-FROM golang:1.21-alpine3.18 as server_image
+
+# ==========================================
+# 2. Build Backend
+# ==========================================
+FROM golang:1.21-alpine3.18 AS server_image
 
 WORKDIR /build
 
 COPY ./service .
 
-# 中国国内源
-# RUN sed -i "s@dl-cdn.alpinelinux.org@mirrors.aliyun.com@g" /etc/apk/repositories \
-#     && go env -w GOPROXY=https://goproxy.cn,direct
+# 将 Sun-Panel 默认端口 3002 改为 Hostless 的 8000
+RUN sed -i 's/^http_port=3002$/http_port=8000/' assets/conf.example.ini
 
 RUN apk add --no-cache bash curl gcc git musl-dev
 
@@ -43,8 +41,9 @@ RUN go env -w GO111MODULE=on \
     && go build -o sun-panel --ldflags="-X sun-panel/global.RUNCODE=release -X sun-panel/global.ISDOCKER=true" main.go
 
 
-
-# run_image
+# ==========================================
+# 3. Runtime
+# ==========================================
 FROM alpine
 
 WORKDIR /app
@@ -53,13 +52,27 @@ COPY --from=web_image /build/dist /app/web
 
 COPY --from=server_image /build/sun-panel /app/sun-panel
 
-# 中国国内源
-# RUN sed -i "s@dl-cdn.alpinelinux.org@mirrors.aliyun.com@g" /etc/apk/repositories
+EXPOSE 8000
 
-EXPOSE 3002
-
+# 创建运行目录，解决日志、数据库和上传目录写入问题
 RUN apk add --no-cache bash ca-certificates su-exec tzdata \
-    && chmod +x ./sun-panel \
+    && mkdir -p \
+       /app/runtime/runlog \
+       /app/runtime/temp \
+       /app/conf \
+       /app/database \
+       /app/uploads \
+       /app/custom \
+       /app/web/custom \
+    && chmod -R 777 \
+       /app/runtime \
+       /app/conf \
+       /app/database \
+       /app/uploads \
+       /app/custom \
+       /app/web/custom \
+    && chmod +x /app/sun-panel \
     && ./sun-panel -config-reset
 
-CMD ./sun-panel
+# 启动时再次检查目录和权限
+CMD ["sh", "-c", "mkdir -p /app/runtime/runlog /app/runtime/temp /app/conf /app/database /app/uploads /app/custom /app/web/custom && chmod -R 777 /app/runtime /app/conf /app/database /app/uploads /app/custom /app/web/custom && exec ./sun-panel"]
