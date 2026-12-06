@@ -4,9 +4,9 @@
 # =========================
 FROM node AS web_image
 
-WORKDIR /build
-
 RUN npm install -g pnpm@9.15.9
+
+WORKDIR /build
 
 COPY ./package.json /build/package.json
 COPY ./pnpm-lock.yaml /build/pnpm-lock.yaml
@@ -51,11 +51,9 @@ COPY --from=server_image /build/sun-panel /app/sun-panel
 EXPOSE 8000
 
 RUN apk add --no-cache bash ca-certificates su-exec tzdata \
-    && mkdir -p /app/runtime/runlog /app/runtime/temp /app/uploads \
-    && chmod 755 /app/sun-panel \
-    && chmod -R 777 /app \
-    && ./sun-panel -config-reset \
-    && mkdir -p /app/runtime/runlog /app/runtime/temp /app/uploads \
-    && chmod -R 777 /app/runtime /app/uploads
+    && chmod +x /app/sun-panel
 
-CMD ["sh", "-c", "cd /app && mkdir -p /app/runtime/runlog /app/runtime/temp /app/uploads && chmod -R 777 /app/runtime /app/uploads && exec /app/sun-panel"]
+# =========================
+# 启动：可写目录 + 8000端口
+# =========================
+CMD ["sh", "-c", "set -e; umask 000; mkdir -p /tmp/sun-panel/runtime/runlog /tmp/sun-panel/runtime/temp /tmp/sun-panel/uploads /tmp/sun-panel/web; cp -a /app/web/. /tmp/sun-panel/web/; cd /tmp/sun-panel; if [ ! -f conf/conf.ini ]; then /app/sun-panel -config-reset; fi; sed -i 's/^[[:space:]]*http_port[[:space:]]*=.*/http_port = 8000/' conf/conf.ini; exec /app/sun-panel"]
