@@ -26,9 +26,15 @@ WORKDIR /build
 
 COPY ./service .
 
+# Hostless 服务端口
 RUN sed -i 's/^http_port=3002$/http_port=8000/' assets/conf.example.ini
 
+# 安装编译依赖
 RUN apk add --no-cache bash curl gcc git musl-dev
+
+# Go 国内模块代理
+ENV GOPROXY=https://goproxy.cn,direct
+ENV GOSUMDB=sum.golang.google.cn
 
 RUN go env -w GO111MODULE=on \
     && export PATH=$PATH:/go/bin \
@@ -46,7 +52,7 @@ FROM alpine
 
 RUN apk add --no-cache bash ca-certificates su-exec tzdata
 
-# 使用临时可写目录，避开 /app 只读限制
+# Hostless 可写运行目录
 WORKDIR /tmp/sun-panel
 
 COPY --from=web_image /build/dist ./web
